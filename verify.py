@@ -45,3 +45,21 @@ print("-"*40)
 for col in mysql_columns:
     if col.startswith('flex') or col.startswith("oracle_work"):
         print(col)
+
+
+
+cursor.execute("SELECT * FROM work_orders where oracle_work_order_id=1142")
+dataset = cursor.fetchall()
+column_names = [desc[0] for desc in cursor.description]
+
+print("_"*40)
+print("Data for MongoDB columns from MySQL:")
+print("_"*40)
+
+for row in dataset:
+    row_data = dict(zip(column_names, row))
+    for mongo_col in mongo_columns:
+        mysql_col = mongo_col.lstrip('_')
+        if mysql_col in row_data:
+            print(f"{mysql_col}: {row_data[mysql_col]}")
+    print("_"*40)
