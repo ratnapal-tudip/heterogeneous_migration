@@ -127,9 +127,49 @@ for col in mysql_columns:
         print(col)
 
 
-formatted_mongo_columns.remove("work_order_id")
+# Creating the mapping and inserting the data
+column_mapping = {}
 
+for original_key, formatted_col in zip(mongo_columns, formatted_mongo_columns):
+    if formatted_col == "work_order_id":
+        column_mapping["oracle_work_order_id"] = original_key
+    else:
+        column_mapping[formatted_col] = original_key
+
+insert_columns = list(column_mapping.keys())
+print(insert_columns)
+
+# We only want to update the columns that are present in MongoDB
+update_columns = [col for col in insert_columns if col != "oracle_work_order_id"]
+
+set_clause = ", ".join([f"{col} = %s" for col in update_columns])
+
+update_query = f"""
+    UPDATE work_orders 
+    SET {set_clause}
+    WHERE oracle_work_order_id = %s
+"""
+
+values_list = []
 for i in mongo_data:
-    obj_vals = list(i.values())
-    for col in formatted_mongo_columns:
-        runQuery("INSERT INTO work_orders VALUES()")
+    row_values = []
+    
+    # Values for the SET clause
+    for mysql_col in update_columns:
+        mongo_key = column_mapping[mysql_col]
+        val = i.get(mongo_key)
+        
+        if isinstance(val, (dict, list)):
+            val = json.dumps(val)
+            
+        row_values.append(val)
+        
+    # Value for the WHERE clause (oracle_work_order_id)
+    mongo_key = column_mapping["oracle_work_order_id"]
+    val = i.get(mongo_key)
+    row_values.append(val)
+        
+    values_list.append(tuple(row_values))
+
+runQuery(update_query, values_list, many=True)
+print(f"Updated {len(values_list)} rows successfully")
